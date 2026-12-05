@@ -27,10 +27,10 @@ import { usePortalVoiceMetrics } from './use-portal-voice-metrics'
 
 
 /** Pure view flags, kept out of the component so its branch count stays flat. */
-function composerView(state: { attachments: number; dictating: boolean; empty: boolean; queued: boolean }) {
+function composerView(state: { attachments: number; composing: boolean; dictating: boolean; empty: boolean; queued: boolean }) {
   return {
     showAttachments: state.attachments > 0 && !state.dictating,
-    showPlaceholder: state.empty && !state.dictating,
+    showPlaceholder: state.empty && !state.dictating && !state.composing,
     showQueued: state.queued && !state.dictating
   }
 }
@@ -85,10 +85,14 @@ export function PortalComposer(props: PortalComposerProps) {
   const grown = usePortalComposerGrown(editorRef, attachments.length)
   const agent = useAgentName(profile)
   const [touched, setTouched] = useState(false)
+  const [composing, setComposing] = useState(false)
   const dictating = dictation.status !== 'idle'
   const { announce, region } = props
 
-  useEffect(() => setTouched(false), [scopeKey])
+  useEffect(() => {
+    setTouched(false)
+    setComposing(false)
+  }, [scopeKey])
 
   // Mount auto-focus is not a user interaction: the editor takes focus on every new chat, and
   // treating that as "touched" stopped the placeholder on its first frame. Latch only on a real
@@ -114,7 +118,7 @@ export function PortalComposer(props: PortalComposerProps) {
   })
 
   const queued = queuedPrompts[0]
-  const view = composerView({ attachments: attachments.length, dictating, empty, queued: Boolean(queued) })
+  const view = composerView({ attachments: attachments.length, composing, dictating, empty, queued: Boolean(queued) })
   const placeholder = useCyclingPlaceholder({
     scopeKey,
     stopped: touched || !empty || attachments.length > 0 || dictating || conversation.active || busy
@@ -164,6 +168,9 @@ export function PortalComposer(props: PortalComposerProps) {
       )}
       <div
         className={cn('portal-composer-field')}
+        onBlurCapture={() => setComposing(false)}
+        onCompositionEndCapture={() => setComposing(false)}
+        onCompositionStartCapture={() => setComposing(true)}
         onInputCapture={() => setTouched(true)}
         onKeyDownCapture={() => setTouched(true)}
         onPointerDownCapture={() => setTouched(true)}

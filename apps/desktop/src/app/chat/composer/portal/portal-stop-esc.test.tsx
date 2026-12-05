@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react'
 import type { ThreadMessageLike } from '@assistant-ui/react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -58,5 +58,38 @@ describe('Escape and the running turn', () => {
 
     expect(onCancel).toHaveBeenCalledTimes(1)
     expect(announcement()).toBe('Stopped')
+  })
+})
+
+describe('Portal composer IME placeholder', () => {
+  it.each(['cancel', 'commit', 'blur'])('hides the hint during composition followed by %s', async outcome => {
+    const { container } = render(<Harness busy={false} onCancel={vi.fn()} />)
+    const input = editor()
+    const placeholder = () => container.querySelector('[data-slot="portal-composer-placeholder"]')
+
+    expect(placeholder()).toBeTruthy()
+
+    fireEvent.compositionStart(input)
+    expect(placeholder()).toBeNull()
+
+    input.textContent = '你好'
+    fireEvent.input(input, { isComposing: true })
+    expect(placeholder()).toBeNull()
+
+    if (outcome !== 'commit') {
+      input.textContent = ''
+    }
+    if (outcome === 'blur') {
+      fireEvent.blur(input)
+    } else {
+      fireEvent.compositionEnd(input, { data: input.textContent })
+    }
+
+    if (outcome === 'commit') {
+      expect(input.textContent).toBe('你好')
+      await waitFor(() => expect(placeholder()).toBeNull())
+    } else {
+      expect(placeholder()).toBeTruthy()
+    }
   })
 })
